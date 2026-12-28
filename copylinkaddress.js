@@ -24,6 +24,19 @@ const notyf = new Notyf({
 	background: 'green',
 });
 
+const notificationHost = document.createElement('div');
+notificationHost.style.position = 'fixed';
+notificationHost.style.inset = '0';
+notificationHost.style.zIndex = '9999';
+notificationHost.style.pointerEvents = 'none';
+const notificationShadow = notificationHost.attachShadow({ mode: 'open' });
+const notificationStylesheet = document.createElement('link');
+notificationStylesheet.rel = 'stylesheet';
+notificationStylesheet.href = chrome.runtime.getURL('css/notyf.min.css');
+notificationShadow.appendChild(notificationStylesheet);
+document.documentElement.appendChild(notificationHost);
+notificationShadow.appendChild(notyf.view.container);
+
 let previousCaretPosition = -1;
 let hoveredLink = null;
 
