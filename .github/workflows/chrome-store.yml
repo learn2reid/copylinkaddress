@@ -2,7 +2,12 @@ name: Chrome Web Store
 on:
   release:
     types: [published]
-  workflow_dispatch: {} # Package only
+  workflow_dispatch:
+    inputs:
+      check_store:
+        description: Verify Chrome Web Store access (read only)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -44,7 +49,7 @@ jobs:
           if-no-files-found: error
 
       - name: Check store configuration
-        if: github.event_name == 'release'
+        if: github.event_name == 'release' || (inputs.check_store && github.ref == 'refs/heads/master')
         env:
           PUBLISHER: ${{ vars.CWS_PUBLISHER_ID }}
           HAS_KEY: ${{ secrets.CWS_SERVICE_ACCOUNT_JSON != '' }}
@@ -55,14 +60,25 @@ jobs:
           fi
 
       - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3
-        if: github.event_name == 'release'
+        if: github.event_name == 'release' || (inputs.check_store && github.ref == 'refs/heads/master')
         id: google
         with:
           credentials_json: ${{ secrets.CWS_SERVICE_ACCOUNT_JSON }}
           create_credentials_file: false
           export_environment_variables: false
           token_format: access_token
-          access_token_scopes: https://www.googleapis.com/auth/chromewebstore
+          access_token_scopes: ${{ github.event_name == 'release' && 'https://www.googleapis.com/auth/chromewebstore' || 'https://www.googleapis.com/auth/chromewebstore.readonly' }}
+
+      - name: Verify access to Copy Link on Hover
+        if: github.event_name == 'workflow_dispatch' && inputs.check_store && github.ref == 'refs/heads/master'
+        env:
+          TOKEN: ${{ steps.google.outputs.access_token }}
+          PUBLISHER: ${{ vars.CWS_PUBLISHER_ID }}
+        run: |
+          curl --silent --show-error --fail-with-body --max-time 30 \
+            -H "Authorization: Bearer $TOKEN" \
+            "https://chromewebstore.googleapis.com/v2/publishers/$PUBLISHER/items/ocaojalgpckjihenpmhbnampccjkjaph:fetchStatus" |
+            jq -e 'if .error then error(.error.message) else {published: .publishedItemRevisionStatus.state, submitted: .submittedItemRevisionStatus.state} end'
 
       - name: Upload and submit for automatic publication after review
         if: github.event_name == 'release'

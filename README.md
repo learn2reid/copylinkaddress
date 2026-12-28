@@ -31,6 +31,8 @@ automatic publication after Google review. Drafts, prereleases and tag pushes
 alone do not submit. Space releases out so the previous review finishes first.
 
 Use **Actions → Chrome Web Store → Run workflow** for a package-only test.
+On `master`, select **Verify Chrome Web Store access** to also check the listing
+with a read-only token. Manual runs never submit an update.
 Existing releases are unaffected. If configuration was missing, configure it
 and rerun the failed release job. If an upload succeeded but submission failed,
 check the store dashboard before retrying.
