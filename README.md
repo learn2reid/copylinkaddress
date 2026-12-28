@@ -1,3 +1,6 @@
+[![Chrome Web Store workflow](https://github.com/learn2reid/copylinkaddress/actions/workflows/chrome-store.yml/badge.svg)](https://github.com/learn2reid/copylinkaddress/actions/workflows/chrome-store.yml)
+[![View Copy Link on Hover in the Chrome Web Store](https://img.shields.io/badge/Chrome_Web_Store-View_extension-1967D2?logo=chromewebstore&logoColor=white)](https://chromewebstore.google.com/detail/copy-link-on-hover/ocaojalgpckjihenpmhbnampccjkjaph)
+
 ### Use Chrome? Copy link address without right-clicking! Just use your standard keyboard shortcut!
 
 If you need to copy link addresses more than once, you know how annoying it is.
