@@ -1,0 +1,72 @@
+name: Chrome Web Store
+on:
+  release:
+    types: [published]
+  workflow_dispatch: {} # Package only
+
+permissions:
+  contents: read
+
+concurrency:
+  group: chrome-store-${{ github.event_name }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.repository == 'learn2reid/copylinkaddress' && !github.event.release.prerelease
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Validate and package the extension
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          version=$(jq -er '.version' manifest.json)
+          [[ "$version" =~ ^[0-9]+(\.[0-9]+){0,3}$ ]] || exit 1
+          if [[ "$GITHUB_EVENT_NAME" == release && "$TAG" != "v$version" ]]; then
+            echo "::error::Expected release tag v$version to match manifest.json"
+            exit 1
+          fi
+          node --check copylinkaddress.js
+          package="copy-link-on-hover-$version.zip"
+          git archive --format=zip -o "$package" HEAD manifest.json copylinkaddress.js css js icons
+          unzip -t "$package"
+          echo "PACKAGE=$package" >> "$GITHUB_ENV"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          path: ${{ env.PACKAGE }}
+          archive: false
+          if-no-files-found: error
+
+      - name: Check store configuration
+        if: github.event_name == 'release'
+        env:
+          PUBLISHER: ${{ vars.CWS_PUBLISHER_ID }}
+          HAS_KEY: ${{ secrets.CWS_SERVICE_ACCOUNT_JSON != '' }}
+        run: |
+          if [[ ! "$PUBLISHER" =~ ^[A-Za-z0-9_-]+$ || "$HAS_KEY" != true ]]; then
+            echo "::error::Configure CWS_PUBLISHER_ID and CWS_SERVICE_ACCOUNT_JSON as described in README.md"
+            exit 1
+          fi
+
+      - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3
+        if: github.event_name == 'release'
+        id: google
+        with:
+          credentials_json: ${{ secrets.CWS_SERVICE_ACCOUNT_JSON }}
+          create_credentials_file: false
+          export_environment_variables: false
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/chromewebstore
+
+      - name: Upload and submit for automatic publication after review
+        if: github.event_name == 'release'
+        env:
+          TOKEN: ${{ steps.google.outputs.access_token }}
+          PUBLISHER: ${{ vars.CWS_PUBLISHER_ID }}
+        run: bash .github/publish.sh

@@ -21,3 +21,30 @@ To try the latest dev version of the extension,
 Hover over a link or an image or text inside it. The extension copies the full URL and shows a confirmation after the clipboard write succeeds.
 
 Chrome handles copying as usual when text is selected or an input, textarea, editable region, or the address bar has focus. If the page cannot access the clipboard, right-click the link and choose **Copy link address**.
+
+### Chrome Web Store releases
+
+Publish a stable GitHub release with a tag matching the manifest version, such as
+`v1.1.1` for `1.1.1`. Increase the version for each update. The workflow builds
+the tagged commit, saves a downloadable ZIP in Actions, and submits it for
+automatic publication after Google review. Drafts, prereleases and tag pushes
+alone do not submit. Space releases out so the previous review finishes first.
+
+Use **Actions → Chrome Web Store → Run workflow** for a package-only test.
+Existing releases are unaffected. If configuration was missing, configure it
+and rerun the failed release job. If an upload succeeded but submission failed,
+check the store dashboard before retrying.
+
+#### One-time setup for maintainers
+
+1. Enable the [Chrome Web Store API](https://console.cloud.google.com/apis/library/chromewebstore.googleapis.com)
+   in a Google Cloud project. Create a dedicated [service account](https://console.cloud.google.com/iam-admin/serviceaccounts)
+   without project roles. Grant its email access in the
+   [Chrome Web Store dashboard](https://chrome.google.com/webstore/devconsole)
+   under Account. See [Google's service account instructions](https://developer.chrome.com/docs/webstore/service-accounts).
+2. Copy the publisher ID from Publisher → Settings to the repository Actions
+   variable `CWS_PUBLISHER_ID`. The extension ID is fixed in `.github/publish.sh`.
+3. Create a JSON key for that service account and store its complete contents in
+   the repository Actions secret `CWS_SERVICE_ACCOUNT_JSON`. Keep it outside
+   the checkout and never commit it. Treat it as publisher access. Restrict
+   write access to trusted maintainers and rotate the key regularly.
