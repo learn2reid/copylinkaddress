@@ -59,15 +59,34 @@ jobs:
             exit 1
           fi
 
-      - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3
+      - name: Install Google authentication library
+        if: github.event_name == 'release' || (inputs.check_store && github.ref == 'refs/heads/master')
+        run: |
+          python3 -m venv "$RUNNER_TEMP/store-auth"
+          "$RUNNER_TEMP/store-auth/bin/pip" install 'google-auth[requests]==2.48.0'
+
+      - name: Authenticate with the service account
         if: github.event_name == 'release' || (inputs.check_store && github.ref == 'refs/heads/master')
         id: google
-        with:
-          credentials_json: ${{ secrets.CWS_SERVICE_ACCOUNT_JSON }}
-          create_credentials_file: false
-          export_environment_variables: false
-          token_format: access_token
-          access_token_scopes: ${{ github.event_name == 'release' && 'https://www.googleapis.com/auth/chromewebstore' || 'https://www.googleapis.com/auth/chromewebstore.readonly' }}
+        env:
+          SERVICE_ACCOUNT: ${{ secrets.CWS_SERVICE_ACCOUNT_JSON }}
+        run: |
+          "$RUNNER_TEMP/store-auth/bin/python" -I - <<'PY'
+          import json, os
+          from google.auth.transport.requests import Request
+          from google.oauth2 import service_account
+
+          key = json.loads(os.environ.pop("SERVICE_ACCOUNT"))
+          key["token_uri"] = "https://oauth2.googleapis.com/token"
+          scope = "https://www.googleapis.com/auth/chromewebstore"
+          if os.environ["GITHUB_EVENT_NAME"] != "release":
+              scope += ".readonly"
+          credentials = service_account.Credentials.from_service_account_info(key, scopes=[scope])
+          credentials.refresh(Request())
+          print(f"::add-mask::{credentials.token}")
+          with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+              print(f"access_token={credentials.token}", file=output)
+          PY
 
       - name: Verify access to Copy Link on Hover
         if: github.event_name == 'workflow_dispatch' && inputs.check_store && github.ref == 'refs/heads/master'
